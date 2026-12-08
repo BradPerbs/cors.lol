@@ -1,207 +1,143 @@
 package main
 
 import (
-	"fmt"
-	"io"
+	"context"
 	"log"
-	"mime"
 	"net/http"
-	"net/url"
-	"strings"
-	"sync"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
-)
 
-var (
-	// Limit each IP to 20 requests per 5 minutes
-	rateLimit         = 20
-	rateLimitDuration = 5 * time.Minute
-	requestCounts     = make(map[string]int)
-	countsLock        = sync.Mutex{}
-	// Max allowed size of the request body is 10MB
-	maxBodySize int64 = 10 << 20 // 10 MB
-	// HTTP client with timeouts
-	client = &http.Client{
-		Timeout: 30 * time.Second,
-		Transport: &http.Transport{
-			DisableKeepAlives:     true,
-			IdleConnTimeout:       90 * time.Second,
-			TLSHandshakeTimeout:   10 * time.Second,
-			ResponseHeaderTimeout: 10 * time.Second,
-			MaxIdleConns:          100,
-			MaxIdleConnsPerHost:   100,
-			MaxConnsPerHost:       100,
-		},
-	}
+	"cors.lol/internal/auth"
+	"cors.lol/internal/config"
+	"cors.lol/internal/db"
+	"cors.lol/internal/proxy"
+	"cors.lol/internal/ratelimit"
+	"cors.lol/internal/security"
+	"cors.lol/internal/usage"
+	"github.com/redis/go-redis/v9"
 )
-
-func init() {
-	// Register additional MIME types
-	mime.AddExtensionType(".js", "application/javascript")
-	mime.AddExtensionType(".css", "text/css")
-	mime.AddExtensionType(".json", "application/json")
-}
 
 func main() {
-	// Set up logging
-	log.SetFlags(log.LstdFlags | log.Lshortfile)
+	log.SetFlags(0)
 
-	// Register handlers
-	http.HandleFunc("/", limitRate(limitSize(handler)))
-
-	// Start server
-	log.Println("Starting server on :3047")
-	log.Fatal(http.ListenAndServe(":3047", nil))
-}
-
-func prepareURL(rawURL string) (string, error) {
-	// Remove any whitespace
-	rawURL = strings.TrimSpace(rawURL)
-
-	// Fix common URL issues
-	if strings.HasPrefix(rawURL, "//") {
-		rawURL = "https:" + rawURL
-	} else if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
-		rawURL = "https://" + rawURL
-	}
-
-	// Fix double slashes in the path (except for the protocol)
-	parts := strings.SplitN(rawURL, "://", 2)
-	if len(parts) == 2 {
-		protocol := parts[0]
-		rest := strings.Replace(parts[1], "//", "/", -1)
-		rawURL = protocol + "://" + rest
-	}
-
-	// Parse and validate the URL
-	parsedURL, err := url.Parse(rawURL)
+	cfg, err := config.Load()
 	if err != nil {
-		return "", fmt.Errorf("invalid URL: %v", err)
+		log.Fatalf(`{"level":"fatal","msg":"config load failed","err":%q}`, err.Error())
 	}
 
-	// Ensure the URL has a host
-	if parsedURL.Host == "" {
-		return "", fmt.Errorf("invalid URL: missing host")
+	ctx := context.Background()
+
+	var store *db.Store
+	if cfg.DatabaseURL != "" {
+		store, err = db.Open(ctx, cfg.DatabaseURL)
+		if err != nil {
+			log.Fatalf(`{"level":"fatal","msg":"database connect failed","err":%q}`, err.Error())
+		}
+		defer store.Close()
+
+		if err := store.EnsureSchema(ctx); err != nil {
+			log.Fatalf(`{"level":"fatal","msg":"schema init failed","err":%q}`, err.Error())
+		}
+		log.Println(`{"level":"info","msg":"postgresql connected and schema ready"}`)
+	} else {
+		log.Println(`{"level":"warn","msg":"DATABASE_URL is not set; proxy will reject API key lookups with 503 until PostgreSQL is configured"}`)
 	}
 
-	return parsedURL.String(), nil
-}
-
-func handler(w http.ResponseWriter, r *http.Request) {
-	// Set CORS headers
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "*")
-
-	// Handle OPTIONS method
-	if r.Method == "OPTIONS" {
-		w.WriteHeader(http.StatusOK)
-		return
-	}
-
-	// Get URL from query parameter
-	targetURL := r.URL.Query().Get("url")
-	if targetURL == "" {
-		log.Printf("Missing URL parameter in request from %s", r.RemoteAddr)
-		http.Error(w, "URL parameter is required", http.StatusBadRequest)
-		return
-	}
-
-	// Prepare URL
-	preparedURL, err := prepareURL(targetURL)
-	if err != nil {
-		log.Printf("Invalid URL %q from %s: %v", targetURL, r.RemoteAddr, err)
-		http.Error(w, fmt.Sprintf("Invalid URL: %v", err), http.StatusBadRequest)
-		return
-	}
-
-	log.Printf("Proxying request to %q from %s", preparedURL, r.RemoteAddr)
-
-	// Create request
-	req, err := http.NewRequestWithContext(r.Context(), "GET", preparedURL, nil)
-	if err != nil {
-		log.Printf("Failed to create request for %q: %v", preparedURL, err)
-		http.Error(w, "Failed to create request", http.StatusInternalServerError)
-		return
-	}
-
-	// Set headers
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
-	req.Header.Set("Accept", "*/*")
-	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
-
-	// Make request
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Printf("Failed to fetch %q: %v", preparedURL, err)
-		if strings.Contains(err.Error(), "no such host") {
-			http.Error(w, "Invalid host", http.StatusBadGateway)
-		} else if strings.Contains(err.Error(), "timeout") {
-			http.Error(w, "Request timed out", http.StatusGatewayTimeout)
+	var redisClient *redis.Client
+	var redisPing func(context.Context) error
+	if cfg.RedisURL != "" {
+		opts, err := redis.ParseURL(cfg.RedisURL)
+		if err != nil {
+			log.Fatalf(`{"level":"fatal","msg":"invalid REDIS_URL","err":%q}`, err.Error())
+		}
+		redisClient = redis.NewClient(opts)
+		pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		if err := redisClient.Ping(pingCtx).Err(); err != nil {
+			log.Printf(`{"level":"warn","msg":"redis unavailable on startup, falling back to memory limiter","err":%q}`, err.Error())
 		} else {
-			http.Error(w, "Failed to fetch URL", http.StatusBadGateway)
+			log.Println(`{"level":"info","msg":"redis connected"}`)
 		}
-		return
-	}
-	defer resp.Body.Close()
-
-	// Copy response headers
-	for key, values := range resp.Header {
-		for _, value := range values {
-			w.Header().Add(key, value)
-		}
+		cancel()
+		defer redisClient.Close()
+		redisPing = func(c context.Context) error { return redisClient.Ping(c).Err() }
 	}
 
-	// Ensure CORS headers are set
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "*")
+	blocklist := security.NewBlocklist(cfg.ExtraBlockedHosts, cfg.ExtraBlockedPathParts)
+	if store != nil {
+		refreshBlocklist(ctx, store, blocklist, cfg)
+		go func() {
+			ticker := time.NewTicker(cfg.BlocklistRefresh)
+			defer ticker.Stop()
+			for range ticker.C {
+				refreshBlocklist(context.Background(), store, blocklist, cfg)
+			}
+		}()
+	}
 
-	// Write status code
-	w.WriteHeader(resp.StatusCode)
+	var limiter ratelimit.Limiter
+	if redisClient != nil {
+		limiter = ratelimit.NewRedisLimiter(redisClient)
+	} else {
+		limiter = ratelimit.NewMemoryLimiter()
+	}
 
-	// Copy response body
-	written, err := io.Copy(w, resp.Body)
+	var authStore auth.Store
+	var dbHealth proxy.HealthChecker
+	var usageFlusher usage.Flusher
+	if store != nil {
+		authStore = store
+		dbHealth = store
+		usageFlusher = store
+	}
+
+	keyResolver := auth.NewResolver(authStore, redisClient, cfg.LegacyProKey, cfg.KeyCacheTTL)
+	tracker := usage.NewTracker(usageFlusher, cfg.UsageFlushInterval, cfg.AbuseLogEnabled)
+	defer tracker.Close()
+
+	h := proxy.NewHandler(cfg, keyResolver, limiter, blocklist, tracker, dbHealth, redisPing, nil)
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       90 * time.Second,
+	}
+
+	go func() {
+		log.Printf(`{"level":"info","msg":"cors.lol proxy listening","port":%q}`, cfg.Port)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf(`{"level":"fatal","msg":"http server failed","err":%q}`, err.Error())
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
+
+	log.Println(`{"level":"info","msg":"shutting down gracefully"}`)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(shutdownCtx)
+	tracker.FlushNow(context.Background())
+}
+
+func refreshBlocklist(ctx context.Context, store *db.Store, blocklist *security.Blocklist, cfg *config.Config) {
+	qCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	rules, err := store.LoadActiveBlocklist(qCtx)
 	if err != nil {
-		log.Printf("Error copying response for %q after %d bytes: %v", preparedURL, written, err)
+		log.Printf(`{"level":"warn","msg":"blocklist refresh failed","err":%q}`, err.Error())
 		return
 	}
-
-	log.Printf("Successfully proxied %d bytes from %q", written, preparedURL)
-}
-
-func limitRate(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		ip := r.RemoteAddr
-
-		countsLock.Lock()
-		count, exists := requestCounts[ip]
-
-		if !exists {
-			requestCounts[ip] = 1
-			go func(ip string) {
-				time.Sleep(rateLimitDuration)
-				countsLock.Lock()
-				delete(requestCounts, ip)
-				countsLock.Unlock()
-			}(ip)
-		} else if count >= rateLimit {
-			countsLock.Unlock()
-			log.Printf("Rate limit exceeded for %s", ip)
-			http.Error(w, "Rate limit exceeded", http.StatusTooManyRequests)
-			return
-		} else {
-			requestCounts[ip]++
-		}
-		countsLock.Unlock()
-
-		next(w, r)
+	inputs := make([]security.RuleInput, 0, len(rules))
+	for _, r := range rules {
+		inputs = append(inputs, security.RuleInput{
+			Kind:    r.Kind,
+			Pattern: r.Pattern,
+			Reason:  r.Reason,
+		})
 	}
-}
-
-func limitSize(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxBodySize)
-		next(w, r)
-	}
+	blocklist.ReplaceDynamic(inputs, cfg.ExtraBlockedHosts, cfg.ExtraBlockedPathParts)
 }

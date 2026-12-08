@@ -1,13 +1,13 @@
-module myproxy
+module cors.lol
 
-go 1.22.3
+go 1.22
 
 require (
-	github.com/elazarl/goproxy v0.0.0-20231117061959-7cc037d33fb5 // indirect
-	github.com/felixge/httpsnoop v1.0.4 // indirect
-	github.com/gorilla/handlers v1.5.2 // indirect
-	github.com/gorilla/mux v1.8.1 // indirect
-	github.com/juju/ratelimit v1.0.2 // indirect
-	github.com/reiver/go-cors v0.0.0-20230220153002-f15b73ea583d // indirect
-	golang.org/x/time v0.5.0 // indirect
+	github.com/lib/pq v1.10.9
+	github.com/redis/go-redis/v9 v9.7.0
+)
+
+require (
+	github.com/cespare/xxhash/v2 v2.2.0 // indirect
+	github.com/dgryski/go-rendezvous v0.0.0-20200823014737-9f7001d12a5f // indirect
 )

@@ -1,51 +1,27 @@
-# cors.lol
+# cors.lol Proxy Engine (Go)
 
-![cors.lol](https://raw.githubusercontent.com/BradPerbs/cors.lol/main/assets/corsbanner.png)
-
-## Overview
-
-**cors.lol** is a free-to-use CORS proxy that adds CORS headers to your requests. This service allows you to bypass the Same-Origin Policy and make requests to external APIs without facing CORS issues.
-
-[![Visit cors.lol](https://img.shields.io/badge/Visit-cors.lol-brightgreen)](https://cors.lol)
-
-## How to Use
-
-Simply prepend your desired URL with `https://api.cors.lol/?url=`. 
-
-
-### Example
-
-If you want to proxy a request to `https://example.com/api/data`, you would use the following URL:
-
-
-
-````
-
-https://api.cors.lol/?url=https://example.com/api/data
-
-````
+Unified, hardened CORS proxy edge service for `api.cors.lol` and `pro.cors.lol`.
 
 ## Features
 
-- **Free to Use**: No subscription or payment required.
-- **Simple Integration**: Easily integrate with your existing codebase by modifying the request URL.
-- **Reliable**: Built to handle a large number of requests with high reliability.
+- Per-user API keys stored as SHA-256 hashes in PostgreSQL with Redis cache and instant pub/sub revocation.
+- Real client IP extraction from `X-Forwarded-For` when running behind trusted Traefik/Docker CIDRs.
+- Strict SSRF defense: resolves DNS before dialing, blocks loopback, RFC1918, CGNAT, link-local, cloud metadata (`169.254.169.254`), and unsafe HTTP redirects.
+- Abuse controls: honest `CorsLol-Proxy/2.0` User-Agent, `Via` and `X-Forwarded-For` forwarding, `Set-Cookie` stripping, configurable blocklist (`abuse_blocklist`), and structured JSON audit logs.
+- Per-plan rate limits and response size caps (`Free`: 60 req/min, 1,000 req/day, 10 MB; `Pro`: 600 req/min burst, unlimited daily, 100 MB).
+- Asynchronous 5-second usage batch flusher feeding the developer dashboard.
 
-## Use Cases
+## Usage
 
-- Accessing third-party APIs that do not support CORS.
-- Developing web applications that require data from multiple sources.
-- Testing APIs during development without dealing with CORS restrictions.
+Send an API key obtained from `https://cors.lol/register`:
 
-## Contributing
+```bash
+curl -H "X-API-Key: clol_live_YOUR_API_KEY" \
+  "https://api.cors.lol/?url=https://api.github.com/zen"
+```
 
-We welcome contributions! Please open an issue or submit a pull request with your enhancements.
+Or pass `?key=clol_live_YOUR_API_KEY` (or legacy `?token=`).
 
-## Sponsors
+## Configuration
 
-[![Cloudblast.io - Cloud VM Hosting](https://cloudblast.io/_nuxt/logo-icon.DmhfkCLY.svg)](https://cloudblast.io)
-
-
-## License
-
-This project is licensed under the MIT License.
+Copy `.env.example` and configure `DATABASE_URL` (required) and `REDIS_URL` (recommended for distributed rate limiting and instant cache invalidation).
