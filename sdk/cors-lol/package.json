@@ -1,0 +1,16 @@
+{
+  "name": "@cors-lol/client",
+  "version": "1.0.0",
+  "description": "Zero-dependency TypeScript/JavaScript client for the CORS.lol proxy API.",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "homepage": "https://cors.lol",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BradPerbs/cors.lol.git",
+    "directory": "sdk/cors-lol"
+  },
+  "keywords": ["cors", "cors-proxy", "fetch", "proxy", "api", "cors.lol"],
+  "license": "MIT"
+}

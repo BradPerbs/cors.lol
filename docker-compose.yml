@@ -1,0 +1,49 @@
+services:
+  proxy:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    ports:
+      - "3047:3047"
+    environment:
+      PORT: "3047"
+      DATABASE_URL: "postgres://corslol:corslol_dev_password@postgres:5432/corslol?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
+      TRUSTED_PROXY_CIDRS: "127.0.0.1/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+      FREE_RPM: "60"
+      FREE_DAILY_LIMIT: "1000"
+      PRO_RPM: "600"
+      PRO_DAILY_LIMIT: "0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: corslol
+      POSTGRES_PASSWORD: corslol_dev_password
+      POSTGRES_DB: corslol
+    volumes:
+      - corslol_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U corslol -d corslol"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  corslol_pgdata:
