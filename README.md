@@ -10,7 +10,7 @@
 
 **CORS.lol** is a fast, open-source Go CORS proxy platform built for developers who need reliable cross-origin API requests in development and production — with personal SHA-256 API keys, per-key origin allowlists, DNS-level SSRF protection, and real-time usage analytics.
 
-> **Hosted & Free to Start:** Get 3 personal API keys free at [cors.lol/register](https://cors.lol/register) (60 req/min, 1,000 req/day, 10 MB max response) — or unlock **Lifetime Pro once for $35** (600 req/min burst, unlimited daily requests, 100 MB max response, up to 25 keys). No recurring monthly subscription.
+> **Hosted & Free to Start:** Get 3 personal API keys free at [cors.lol/register](https://cors.lol/register) (30 req/min, 1,000 req/day, 10 MB max response) — or unlock **Pro from $3/month or $35 Lifetime** (600 req/min burst, unlimited daily requests, 100 MB max response, up to 25 keys).
 
 ---
 
@@ -19,7 +19,7 @@
 | Feature | **CORS.lol** | Corsfix | Corsproxy.io | CORS Anywhere |
 | --- | --- | --- | --- | --- |
 | **Open Source** | Yes (Go, MIT) | Yes | No (closed-source) | Yes (Node.js, MIT) |
-| **Free Tier** | 3 keys · 60 req/min · 1,000 req/day · 10 MB | 60 req/min · 100 MB/mo prod | Free tier with API key | Temporary manual unlock |
+| **Free Tier** | 3 keys · 30 req/min · 1,000 req/day · 10 MB | 60 req/min · 100 MB/mo prod | Free tier with API key | Temporary manual unlock |
 | **Paid Pricing** | **$35 one-time Lifetime Pro** | Monthly subscription | Monthly subscription | Self-host only |
 | **Origin Allowlists** | Included on Free & Pro | Included | Paid tiers | Global env var only |
 | **DNS-Level SSRF Defense** | Built-in pre-dial IP validation | Yes | Unknown | Basic |

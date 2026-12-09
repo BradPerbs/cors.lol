@@ -59,7 +59,7 @@ func Load() (*Config, error) {
 		InvalidKeyRPM:        getEnvInt("INVALID_KEY_RPM", 30),
 		AbuseLogEnabled:      getEnvBool("ABUSE_LOG_ENABLED", true),
 		FreeLimits: PlanLimits{
-			RPM:               getEnvInt("FREE_RPM", 60),
+			RPM:               getEnvInt("FREE_RPM", 30),
 			DailyLimit:        getEnvInt("FREE_DAILY_LIMIT", 1000),
 			MaxRequestBytes:   int64(getEnvInt("FREE_MAX_REQUEST_MB", 2)) << 20,
 			MaxResponseBytes:  int64(getEnvInt("FREE_MAX_RESPONSE_MB", 10)) << 20,
