@@ -454,3 +454,32 @@ func matchHostPattern(host, pattern string) bool {
 	}
 	return false
 }
+
+// MatchesAllowedTarget verifies an upstream target hostname against optional per-key target allowlist rules.
+func MatchesAllowedTarget(targetHost string, allowed []string) bool {
+	if len(allowed) == 0 {
+		return true
+	}
+	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(targetHost), "."))
+	if host == "" {
+		return false
+	}
+	for _, rule := range allowed {
+		rule = strings.ToLower(strings.TrimSpace(strings.TrimRight(rule, "/")))
+		if rule == "" {
+			continue
+		}
+		if rule == "*" {
+			return true
+		}
+		if strings.Contains(rule, "://") {
+			if u, err := url.Parse(rule); err == nil && u.Hostname() != "" {
+				rule = strings.ToLower(u.Hostname())
+			}
+		}
+		if matchHostPattern(host, rule) {
+			return true
+		}
+	}
+	return false
+}

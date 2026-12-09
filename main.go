@@ -10,10 +10,12 @@ import (
 	"time"
 
 	"cors.lol/internal/auth"
+	"cors.lol/internal/cache"
 	"cors.lol/internal/config"
 	"cors.lol/internal/db"
 	"cors.lol/internal/proxy"
 	"cors.lol/internal/ratelimit"
+	"cors.lol/internal/secrets"
 	"cors.lol/internal/security"
 	"cors.lol/internal/usage"
 	"github.com/redis/go-redis/v9"
@@ -84,19 +86,33 @@ func main() {
 	}
 
 	var authStore auth.Store
+	var secretStore secrets.Store
+	var alertStore proxy.AlertStore
 	var dbHealth proxy.HealthChecker
 	var usageFlusher usage.Flusher
 	if store != nil {
 		authStore = store
+		secretStore = store
+		alertStore = store
 		dbHealth = store
 		usageFlusher = store
 	}
 
 	keyResolver := auth.NewResolver(authStore, redisClient, cfg.LegacyProKey, cfg.KeyCacheTTL)
+	secretResolver := secrets.NewResolver(secretStore, redisClient, cfg.SecretsEncryptionKey, cfg.DatabaseURL, cfg.KeyCacheTTL)
+	var respCache cache.Store
+	if redisClient != nil {
+		respCache = cache.NewRedisStore(redisClient)
+	} else {
+		respCache = cache.NewMemoryStore(500)
+	}
 	tracker := usage.NewTracker(usageFlusher, cfg.UsageFlushInterval, cfg.AbuseLogEnabled)
 	defer tracker.Close()
 
 	h := proxy.NewHandler(cfg, keyResolver, limiter, blocklist, tracker, dbHealth, redisPing, nil)
+	h.SetSecrets(secretResolver)
+	h.SetCache(respCache)
+	h.SetAlertStore(alertStore)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

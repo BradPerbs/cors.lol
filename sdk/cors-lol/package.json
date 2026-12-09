@@ -1,16 +1,38 @@
 {
-  "name": "@cors-lol/client",
-  "version": "1.0.0",
-  "description": "Zero-dependency TypeScript/JavaScript client for the CORS.lol proxy API.",
+  "name": "cors-lol",
+  "version": "2.1.0",
+  "description": "Official TypeScript client for Cors.lol — CORS proxy with secrets vault, response caching, header overrides, SSE streaming, and transforms.",
   "type": "module",
-  "main": "./index.ts",
-  "types": "./index.ts",
-  "homepage": "https://cors.lol",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "index.ts",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "keywords": [
+    "cors",
+    "cors-proxy",
+    "fetch",
+    "proxy",
+    "cors-lol",
+    "sse",
+    "secrets"
+  ],
+  "license": "MIT",
+  "homepage": "https://cors.lol/docs",
   "repository": {
     "type": "git",
     "url": "https://github.com/BradPerbs/cors.lol.git",
     "directory": "sdk/cors-lol"
-  },
-  "keywords": ["cors", "cors-proxy", "fetch", "proxy", "api", "cors.lol"],
-  "license": "MIT"
+  }
 }

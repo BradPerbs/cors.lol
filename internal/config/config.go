@@ -10,16 +10,22 @@ import (
 )
 
 type PlanLimits struct {
-	RPM              int
-	DailyLimit       int
-	MaxRequestBytes  int64
-	MaxResponseBytes int64
+	RPM               int
+	DailyLimit        int
+	MaxRequestBytes   int64
+	MaxResponseBytes  int64
+	MaxCacheTTL       time.Duration
+	MaxCacheBytes     int64
+	MaxStreamDuration time.Duration
 }
 
 type Config struct {
 	Port                  string
 	DatabaseURL           string
 	RedisURL              string
+	SecretsEncryptionKey  string
+	ProxyRegion           string
+	PublicStaticIP        string
 	TrustedProxyCIDRs     []*net.IPNet
 	LegacyProKey          string
 	UserAgent             string
@@ -39,29 +45,38 @@ type Config struct {
 
 func Load() (*Config, error) {
 	cfg := &Config{
-		Port:               getEnv("PORT", "3047"),
-		DatabaseURL:        strings.TrimSpace(os.Getenv("DATABASE_URL")),
-		RedisURL:           strings.TrimSpace(os.Getenv("REDIS_URL")),
-		LegacyProKey:       strings.TrimSpace(os.Getenv("LEGACY_PRO_KEY")),
-		UserAgent:          getEnv("USER_AGENT", "CorsLol-Proxy/2.0 (+https://cors.lol/terms)"),
-		MaxRedirects:       getEnvInt("MAX_REDIRECTS", 5),
-		UpstreamTimeout:    time.Duration(getEnvInt("UPSTREAM_TIMEOUT_SECONDS", 30)) * time.Second,
-		UsageFlushInterval: time.Duration(getEnvInt("USAGE_FLUSH_INTERVAL_SECONDS", 5)) * time.Second,
-		KeyCacheTTL:        time.Duration(getEnvInt("KEY_CACHE_TTL_SECONDS", 60)) * time.Second,
-		BlocklistRefresh:   time.Duration(getEnvInt("BLOCKLIST_REFRESH_SECONDS", 60)) * time.Second,
-		InvalidKeyRPM:      getEnvInt("INVALID_KEY_RPM", 30),
-		AbuseLogEnabled:    getEnvBool("ABUSE_LOG_ENABLED", true),
+		Port:                 getEnv("PORT", "3047"),
+		DatabaseURL:          strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		RedisURL:             strings.TrimSpace(os.Getenv("REDIS_URL")),
+		SecretsEncryptionKey: strings.TrimSpace(os.Getenv("SECRETS_ENCRYPTION_KEY")),
+		ProxyRegion:          getEnv("PROXY_REGION", "eu"),
+		PublicStaticIP:       strings.TrimSpace(os.Getenv("PUBLIC_STATIC_IP")),
+		LegacyProKey:         strings.TrimSpace(os.Getenv("LEGACY_PRO_KEY")),
+		UserAgent:            getEnv("USER_AGENT", "CorsLol-Proxy/2.1 (+https://cors.lol/terms)"),
+		MaxRedirects:         getEnvInt("MAX_REDIRECTS", 5),
+		UpstreamTimeout:      time.Duration(getEnvInt("UPSTREAM_TIMEOUT_SECONDS", 30)) * time.Second,
+		UsageFlushInterval:   time.Duration(getEnvInt("USAGE_FLUSH_INTERVAL_SECONDS", 5)) * time.Second,
+		KeyCacheTTL:          time.Duration(getEnvInt("KEY_CACHE_TTL_SECONDS", 60)) * time.Second,
+		BlocklistRefresh:     time.Duration(getEnvInt("BLOCKLIST_REFRESH_SECONDS", 60)) * time.Second,
+		InvalidKeyRPM:        getEnvInt("INVALID_KEY_RPM", 30),
+		AbuseLogEnabled:      getEnvBool("ABUSE_LOG_ENABLED", true),
 		FreeLimits: PlanLimits{
-			RPM:              getEnvInt("FREE_RPM", 60),
-			DailyLimit:       getEnvInt("FREE_DAILY_LIMIT", 1000),
-			MaxRequestBytes:  int64(getEnvInt("FREE_MAX_REQUEST_MB", 2)) << 20,
-			MaxResponseBytes: int64(getEnvInt("FREE_MAX_RESPONSE_MB", 10)) << 20,
+			RPM:               getEnvInt("FREE_RPM", 60),
+			DailyLimit:        getEnvInt("FREE_DAILY_LIMIT", 1000),
+			MaxRequestBytes:   int64(getEnvInt("FREE_MAX_REQUEST_MB", 2)) << 20,
+			MaxResponseBytes:  int64(getEnvInt("FREE_MAX_RESPONSE_MB", 10)) << 20,
+			MaxCacheTTL:       time.Duration(getEnvInt("FREE_MAX_CACHE_TTL_SECONDS", 900)) * time.Second,
+			MaxCacheBytes:     int64(getEnvInt("FREE_MAX_CACHE_KB", 1024)) << 10,
+			MaxStreamDuration: time.Duration(getEnvInt("FREE_MAX_STREAM_SECONDS", 60)) * time.Second,
 		},
 		ProLimits: PlanLimits{
-			RPM:              getEnvInt("PRO_RPM", 600),
-			DailyLimit:       getEnvInt("PRO_DAILY_LIMIT", 0), // 0 = unlimited
-			MaxRequestBytes:  int64(getEnvInt("PRO_MAX_REQUEST_MB", 25)) << 20,
-			MaxResponseBytes: int64(getEnvInt("PRO_MAX_RESPONSE_MB", 100)) << 20,
+			RPM:               getEnvInt("PRO_RPM", 600),
+			DailyLimit:        getEnvInt("PRO_DAILY_LIMIT", 0), // 0 = unlimited
+			MaxRequestBytes:   int64(getEnvInt("PRO_MAX_REQUEST_MB", 25)) << 20,
+			MaxResponseBytes:  int64(getEnvInt("PRO_MAX_RESPONSE_MB", 100)) << 20,
+			MaxCacheTTL:       time.Duration(getEnvInt("PRO_MAX_CACHE_TTL_SECONDS", 86400)) * time.Second,
+			MaxCacheBytes:     int64(getEnvInt("PRO_MAX_CACHE_KB", 5120)) << 10,
+			MaxStreamDuration: time.Duration(getEnvInt("PRO_MAX_STREAM_SECONDS", 300)) * time.Second,
 		},
 	}
 

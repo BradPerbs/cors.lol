@@ -17,10 +17,26 @@ type APIKeyRecord struct {
 	KeyID          string   `json:"key_id"`
 	UserID         string   `json:"user_id"`
 	Plan           string   `json:"plan"`
+	KeyEnv         string   `json:"key_env"`
 	KeyStatus      string   `json:"key_status"`
 	UserStatus     string   `json:"user_status"`
 	AllowedOrigins []string `json:"allowed_origins"`
+	AllowedTargets []string `json:"allowed_targets"`
 	IsLegacy       bool     `json:"is_legacy,omitempty"`
+}
+
+type UserSecretRow struct {
+	Name           string
+	EncryptedValue string
+}
+
+type QuotaAlertRow struct {
+	UserID          string
+	WebhookURL      string
+	ThresholdPct    int
+	NotifyRateLimit bool
+	Active          bool
+	LastTriggeredAt sql.NullTime
 }
 
 type BlocklistRule struct {
@@ -120,7 +136,7 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 
 func (s *Store) LookupKeyByHash(ctx context.Context, keyHash string) (*APIKeyRecord, error) {
 	const q = `
-		SELECT k.id, k.user_id, u.plan, k.status, u.status, k.allowed_origins
+		SELECT k.id, k.user_id, u.plan, COALESCE(k.key_env, 'live'), k.status, u.status, k.allowed_origins, COALESCE(k.allowed_targets, '{}')
 		FROM api_keys k
 		JOIN users u ON u.id = k.user_id
 		WHERE k.key_hash = $1
@@ -128,13 +144,16 @@ func (s *Store) LookupKeyByHash(ctx context.Context, keyHash string) (*APIKeyRec
 	`
 	var rec APIKeyRecord
 	var origins pq.StringArray
+	var targets pq.StringArray
 	err := s.db.QueryRowContext(ctx, q, keyHash).Scan(
 		&rec.KeyID,
 		&rec.UserID,
 		&rec.Plan,
+		&rec.KeyEnv,
 		&rec.KeyStatus,
 		&rec.UserStatus,
 		&origins,
+		&targets,
 	)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -143,7 +162,62 @@ func (s *Store) LookupKeyByHash(ctx context.Context, keyHash string) (*APIKeyRec
 		return nil, err
 	}
 	rec.AllowedOrigins = []string(origins)
+	rec.AllowedTargets = []string(targets)
 	return &rec, nil
+}
+
+func (s *Store) LoadUserSecrets(ctx context.Context, userID string) ([]UserSecretRow, error) {
+	const q = `SELECT name, encrypted_value FROM user_secrets WHERE user_id = $1`
+	rows, err := s.db.QueryContext(ctx, q, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []UserSecretRow
+	for rows.Next() {
+		var r UserSecretRow
+		if err := rows.Scan(&r.Name, &r.EncryptedValue); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) LoadActiveQuotaAlert(ctx context.Context, userID string) (*QuotaAlertRow, error) {
+	const q = `
+		SELECT user_id, webhook_url, threshold_pct, notify_rate_limit, active, last_triggered_at
+		FROM quota_alerts
+		WHERE user_id = $1 AND active = TRUE
+		LIMIT 1
+	`
+	var row QuotaAlertRow
+	err := s.db.QueryRowContext(ctx, q, userID).Scan(
+		&row.UserID,
+		&row.WebhookURL,
+		&row.ThresholdPct,
+		&row.NotifyRateLimit,
+		&row.Active,
+		&row.LastTriggeredAt,
+	)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &row, nil
+}
+
+func (s *Store) MarkQuotaAlertTriggered(ctx context.Context, userID string, statusCode int) error {
+	const q = `
+		UPDATE quota_alerts
+		SET last_triggered_at = NOW(), last_status = $2, updated_at = NOW()
+		WHERE user_id = $1
+	`
+	_, err := s.db.ExecContext(ctx, q, userID, statusCode)
+	return err
 }
 
 func (s *Store) LoadActiveBlocklist(ctx context.Context) ([]BlocklistRule, error) {
