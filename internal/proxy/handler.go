@@ -251,7 +251,29 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, "auth_unavailable", "Authentication service temporarily unavailable")
 		return
 	}
-	if rec == nil || rec.KeyStatus != "active" || rec.UserStatus != "active" {
+	if rec != nil && rec.KeyStatus == "active" && rec.UserStatus == "upgrade_required" && rec.Plan != "pro" {
+		h.recordUsage(usage.Event{
+			Timestamp:   start,
+			UserID:      rec.UserID,
+			APIKeyID:    rec.KeyID,
+			IsLegacy:    rec.IsLegacy,
+			StatusCode:  http.StatusPaymentRequired,
+			Blocked:     true,
+			LatencyMS:   time.Since(start).Milliseconds(),
+			Origin:      origin,
+			ClientIP:    clientIP,
+			AbuseReason: "upgrade_required",
+		})
+		writeJSONError(
+			w,
+			http.StatusPaymentRequired,
+			"upgrade_required",
+			"Free plan access is disabled for this account. Upgrade to Pro at https://cors.lol/dashboard?tab=billing to continue.",
+		)
+		return
+	}
+
+	if rec == nil || rec.KeyStatus != "active" || (rec.UserStatus != "active" && !(rec.UserStatus == "upgrade_required" && rec.Plan == "pro")) {
 		if h.limiter != nil {
 			res := h.limiter.AllowInvalidIP(r.Context(), clientIP, h.cfg.InvalidKeyRPM)
 			if !res.Allowed {

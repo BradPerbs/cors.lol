@@ -331,3 +331,53 @@ func TestSecretsRoundTrip(t *testing.T) {
 		t.Fatalf("expected exact round-trip, got %q", dec)
 	}
 }
+
+func TestUpgradeRequiredStatus(t *testing.T) {
+	cfg := newTestConfig()
+	resolver := &fakeResolver{
+		keys: map[string]*db.APIKeyRecord{
+			"clol_live_free_locked": {
+				KeyID:      "k-lock",
+				UserID:     "u-lock",
+				Plan:       "free",
+				KeyEnv:     "live",
+				KeyStatus:  "active",
+				UserStatus: "upgrade_required",
+			},
+			"clol_live_pro_unlocked": {
+				KeyID:      "k-pro",
+				UserID:     "u-pro",
+				Plan:       "pro",
+				KeyEnv:     "live",
+				KeyStatus:  "active",
+				UserStatus: "upgrade_required",
+			},
+		},
+	}
+
+	mockTransport := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"ok":true}`)),
+		}, nil
+	})
+
+	h := NewHandler(cfg, resolver, ratelimit.NewMemoryLimiter(), security.NewBlocklist(nil, nil), nil, nil, nil, mockTransport)
+
+	req := httptest.NewRequest(http.MethodGet, "https://api.cors.lol/?url=https://api.github.com/zen", nil)
+	req.Header.Set("X-Cors-Api-Key", "clol_live_free_locked")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusPaymentRequired || !strings.Contains(rec.Body.String(), `"upgrade_required"`) {
+		t.Fatalf("expected 402 upgrade_required for locked free account, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	proReq := httptest.NewRequest(http.MethodGet, "https://api.cors.lol/?url=https://api.github.com/zen", nil)
+	proReq.Header.Set("X-Cors-Api-Key", "clol_live_pro_unlocked")
+	proRec := httptest.NewRecorder()
+	h.ServeHTTP(proRec, proReq)
+	if proRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for pro account, got %d %s", proRec.Code, proRec.Body.String())
+	}
+}
