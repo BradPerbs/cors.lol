@@ -1,5 +1,7 @@
 # CORS.lol — Fast, Open-Source Go CORS Proxy
 
+![cors.lol](https://raw.githubusercontent.com/BradPerbs/cors.lol/main/assets/corsbanner.png)
+
 [![Website](https://img.shields.io/badge/Website-cors.lol-26b1ff)](https://cors.lol)
 [![Docs](https://img.shields.io/badge/Docs-cors.lol%2Fdocs-165bfe)](https://cors.lol/docs)
 [![CORS Tester](https://img.shields.io/badge/Tool-Online%20CORS%20Tester-10b981)](https://cors.lol/tools/cors-tester)
@@ -122,3 +124,13 @@ See [`.env.example`](./.env.example) for all rate-limit, timeout, and trusted-pr
 - **CORS Header Config Generator (Nginx, Traefik, Express, FastAPI, Go, Next.js):** [https://cors.lol/tools/cors-header-generator](https://cors.lol/tools/cors-header-generator)
 - **CORS Proxy Comparisons:** [https://cors.lol/alternatives](https://cors.lol/alternatives)
 - **AI / LLM Index:** [https://cors.lol/llms.txt](https://cors.lol/llms.txt)
+
+---
+
+## Sponsors
+
+[![Cloudblast.io - Cloud VM Hosting](https://cloudblast.io/_nuxt/logo-icon.DmhfkCLY.svg)](https://cloudblast.io)
+
+## License
+
+This project is licensed under the MIT License.
