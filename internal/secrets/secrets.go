@@ -22,7 +22,7 @@ import (
 const InvalidateChannel = "clol:cache:invalidate"
 
 var (
-	placeholderRe = regexp.MustCompile(`\{\{([A-Z][A-Z0-9_]{0,63})\}\}`)
+	placeholderRe = regexp.MustCompile(`(?:\{\{|%[7][Bb]%[7][Bb])([A-Z][A-Z0-9_]{0,63})(?:\}\}|%[7][Dd]%[7][Dd])`)
 	validNameRe   = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
 )
 
@@ -59,7 +59,7 @@ func IsValidName(name string) bool {
 }
 
 func HasPlaceholder(s string) bool {
-	return strings.Contains(s, "{{") && placeholderRe.MatchString(s)
+	return (strings.Contains(s, "{{") || strings.Contains(strings.ToLower(s), "%7b%7b")) && placeholderRe.MatchString(s)
 }
 
 func Encrypt(key [32]byte, plaintext string) (string, error) {
@@ -192,7 +192,7 @@ func (r *Resolver) GetUserSecrets(ctx context.Context, userID string) (map[strin
 	return values, nil
 }
 
-// Expand replaces {{SECRET_NAME}} tokens using the provided secret map.
+// Expand replaces {{SECRET_NAME}} (and URL-encoded %7B%7BSECRET_NAME%7D%7D) tokens using the provided secret map.
 // Returns the expanded string, whether any secret was replaced, and any missing secret names.
 func Expand(input string, userSecrets map[string]string) (expanded string, used bool, missing []string) {
 	if !HasPlaceholder(input) {
@@ -200,7 +200,11 @@ func Expand(input string, userSecrets map[string]string) (expanded string, used 
 	}
 	missingSet := make(map[string]bool)
 	out := placeholderRe.ReplaceAllStringFunc(input, func(match string) string {
-		name := match[2 : len(match)-2]
+		sub := placeholderRe.FindStringSubmatch(match)
+		if len(sub) < 2 {
+			return match
+		}
+		name := sub[1]
 		if val, ok := userSecrets[name]; ok {
 			used = true
 			return val

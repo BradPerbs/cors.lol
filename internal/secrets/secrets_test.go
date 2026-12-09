@@ -26,4 +26,12 @@ func TestDecryptNodeCrossCompatibility(t *testing.T) {
 	if err != nil || dec != "roundtrip-check-42" {
 		t.Fatalf("decrypt failed: got %q err=%v", dec, err)
 	}
+
+	expanded, used, missing := Expand("https://api.example.com?k=%7B%7BAPI_KEY%7D%7D&b={{OTHER}}", map[string]string{
+		"API_KEY": "secret1",
+		"OTHER":   "secret2",
+	})
+	if !used || len(missing) != 0 || expanded != "https://api.example.com?k=secret1&b=secret2" {
+		t.Fatalf("percent-encoded secret expand failed: used=%v missing=%v out=%q", used, missing, expanded)
+	}
 }
