@@ -61,11 +61,12 @@ func TestHandlerAuthPreflightSSRFAndHeaders(t *testing.T) {
 	resolver := &fakeResolver{
 		keys: map[string]*db.APIKeyRecord{
 			"clol_live_free": {
-				KeyID:      "k1",
-				UserID:     "u1",
-				Plan:       "free",
-				KeyStatus:  "active",
-				UserStatus: "active",
+				KeyID:         "k1",
+				UserID:        "u1",
+				Plan:          "free",
+				KeyStatus:     "active",
+				UserStatus:    "active",
+				EmailVerified: true,
 			},
 			"clol_live_origin": {
 				KeyID:          "k2",
@@ -73,14 +74,16 @@ func TestHandlerAuthPreflightSSRFAndHeaders(t *testing.T) {
 				Plan:           "pro",
 				KeyStatus:      "active",
 				UserStatus:     "active",
+				EmailVerified:  true,
 				AllowedOrigins: []string{"https://myapp.example"},
 			},
 			"clol_live_revoked": {
-				KeyID:      "k3",
-				UserID:     "u3",
-				Plan:       "free",
-				KeyStatus:  "revoked",
-				UserStatus: "active",
+				KeyID:         "k3",
+				UserID:        "u3",
+				Plan:          "free",
+				KeyStatus:     "revoked",
+				UserStatus:    "active",
+				EmailVerified: true,
 			},
 		},
 	}

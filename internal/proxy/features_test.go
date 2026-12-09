@@ -53,12 +53,13 @@ func TestAdvancedProxyFeatures(t *testing.T) {
 	resolver := &fakeResolver{
 		keys: map[string]*db.APIKeyRecord{
 			"clol_live_pro": {
-				KeyID:      "kp1",
-				UserID:     "u-pro",
-				Plan:       "pro",
-				KeyEnv:     "live",
-				KeyStatus:  "active",
-				UserStatus: "active",
+				KeyID:         "kp1",
+				UserID:        "u-pro",
+				Plan:          "pro",
+				KeyEnv:        "live",
+				KeyStatus:     "active",
+				UserStatus:    "active",
+				EmailVerified: true,
 			},
 			"clol_live_pinned": {
 				KeyID:          "kp2",
@@ -67,6 +68,7 @@ func TestAdvancedProxyFeatures(t *testing.T) {
 				KeyEnv:         "live",
 				KeyStatus:      "active",
 				UserStatus:     "active",
+				EmailVerified:  true,
 				AllowedTargets: []string{"api.github.com", "*.example.com"},
 			},
 		},
@@ -337,20 +339,31 @@ func TestUpgradeRequiredStatus(t *testing.T) {
 	resolver := &fakeResolver{
 		keys: map[string]*db.APIKeyRecord{
 			"clol_live_free_locked": {
-				KeyID:      "k-lock",
-				UserID:     "u-lock",
-				Plan:       "free",
-				KeyEnv:     "live",
-				KeyStatus:  "active",
-				UserStatus: "upgrade_required",
+				KeyID:         "k-lock",
+				UserID:        "u-lock",
+				Plan:          "free",
+				KeyEnv:        "live",
+				KeyStatus:     "active",
+				UserStatus:    "upgrade_required",
+				EmailVerified: true,
 			},
 			"clol_live_pro_unlocked": {
-				KeyID:      "k-pro",
-				UserID:     "u-pro",
-				Plan:       "pro",
-				KeyEnv:     "live",
-				KeyStatus:  "active",
-				UserStatus: "upgrade_required",
+				KeyID:         "k-pro",
+				UserID:        "u-pro",
+				Plan:          "pro",
+				KeyEnv:        "live",
+				KeyStatus:     "active",
+				UserStatus:    "upgrade_required",
+				EmailVerified: true,
+			},
+			"clol_live_unverified": {
+				KeyID:         "k-unv",
+				UserID:        "u-unv",
+				Plan:          "free",
+				KeyEnv:        "live",
+				KeyStatus:     "active",
+				UserStatus:    "active",
+				EmailVerified: false,
 			},
 		},
 	}
@@ -379,5 +392,13 @@ func TestUpgradeRequiredStatus(t *testing.T) {
 	h.ServeHTTP(proRec, proReq)
 	if proRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 for pro account, got %d %s", proRec.Code, proRec.Body.String())
+	}
+
+	unvReq := httptest.NewRequest(http.MethodGet, "https://api.cors.lol/?url=https://api.github.com/zen", nil)
+	unvReq.Header.Set("X-Cors-Api-Key", "clol_live_unverified")
+	unvRec := httptest.NewRecorder()
+	h.ServeHTTP(unvRec, unvReq)
+	if unvRec.Code != http.StatusForbidden || !strings.Contains(unvRec.Body.String(), `"email_not_verified"`) {
+		t.Fatalf("expected 403 email_not_verified for unverified user, got %d %s", unvRec.Code, unvRec.Body.String())
 	}
 }

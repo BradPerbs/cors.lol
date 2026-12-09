@@ -293,6 +293,28 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !rec.IsLegacy && !rec.EmailVerified {
+		h.recordUsage(usage.Event{
+			Timestamp:   start,
+			UserID:      rec.UserID,
+			APIKeyID:    rec.KeyID,
+			IsLegacy:    rec.IsLegacy,
+			StatusCode:  http.StatusForbidden,
+			Blocked:     true,
+			LatencyMS:   time.Since(start).Milliseconds(),
+			Origin:      origin,
+			ClientIP:    clientIP,
+			AbuseReason: "email_not_verified",
+		})
+		writeJSONError(
+			w,
+			http.StatusForbidden,
+			"email_not_verified",
+			"Please verify your email address at https://cors.lol/dashboard before using the API.",
+		)
+		return
+	}
+
 	if !security.MatchesAllowedOrigin(origin, rec.AllowedOrigins) {
 		h.recordUsage(usage.Event{
 			Timestamp:   start,

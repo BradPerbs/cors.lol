@@ -135,9 +135,10 @@ func (r *Resolver) Resolve(ctx context.Context, rawKey string) (*db.APIKeyRecord
 			KeyID:      "legacy-pro",
 			UserID:     "legacy-pro",
 			Plan:       "pro",
-			KeyStatus:  "active",
-			UserStatus: "active",
-			IsLegacy:   true,
+			KeyStatus:     "active",
+			UserStatus:    "active",
+			EmailVerified: true,
+			IsLegacy:      true,
 		}, nil
 	}
 

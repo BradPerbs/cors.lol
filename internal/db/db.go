@@ -20,6 +20,7 @@ type APIKeyRecord struct {
 	KeyEnv         string   `json:"key_env"`
 	KeyStatus      string   `json:"key_status"`
 	UserStatus     string   `json:"user_status"`
+	EmailVerified  bool     `json:"email_verified"`
 	AllowedOrigins []string `json:"allowed_origins"`
 	AllowedTargets []string `json:"allowed_targets"`
 	IsLegacy       bool     `json:"is_legacy,omitempty"`
@@ -136,7 +137,7 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 
 func (s *Store) LookupKeyByHash(ctx context.Context, keyHash string) (*APIKeyRecord, error) {
 	const q = `
-		SELECT k.id, k.user_id, u.plan, COALESCE(k.key_env, 'live'), k.status, u.status, k.allowed_origins, COALESCE(k.allowed_targets, '{}')
+		SELECT k.id, k.user_id, u.plan, COALESCE(k.key_env, 'live'), k.status, u.status, (u.email_verified_at IS NOT NULL), k.allowed_origins, COALESCE(k.allowed_targets, '{}')
 		FROM api_keys k
 		JOIN users u ON u.id = k.user_id
 		WHERE k.key_hash = $1
@@ -152,6 +153,7 @@ func (s *Store) LookupKeyByHash(ctx context.Context, keyHash string) (*APIKeyRec
 		&rec.KeyEnv,
 		&rec.KeyStatus,
 		&rec.UserStatus,
+		&rec.EmailVerified,
 		&origins,
 		&targets,
 	)
