@@ -992,11 +992,10 @@ func (h *Handler) handleHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(map[string]string{
-		"status":    map[bool]string{true: "ok", false: "degraded"}[status == http.StatusOK],
-		"db":        dbState,
-		"redis":     redisState,
-		"region":    h.cfg.ProxyRegion,
-		"static_ip": h.cfg.PublicStaticIP,
+		"status": map[bool]string{true: "ok", false: "degraded"}[status == http.StatusOK],
+		"db":     dbState,
+		"redis":  redisState,
+		"region": h.cfg.ProxyRegion,
 	})
 }
 

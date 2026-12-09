@@ -25,7 +25,6 @@ type Config struct {
 	RedisURL              string
 	SecretsEncryptionKey  string
 	ProxyRegion           string
-	PublicStaticIP        string
 	TrustedProxyCIDRs     []*net.IPNet
 	LegacyProKey          string
 	UserAgent             string
@@ -50,7 +49,6 @@ func Load() (*Config, error) {
 		RedisURL:             strings.TrimSpace(os.Getenv("REDIS_URL")),
 		SecretsEncryptionKey: strings.TrimSpace(os.Getenv("SECRETS_ENCRYPTION_KEY")),
 		ProxyRegion:          getEnv("PROXY_REGION", "eu"),
-		PublicStaticIP:       strings.TrimSpace(os.Getenv("PUBLIC_STATIC_IP")),
 		LegacyProKey:         strings.TrimSpace(os.Getenv("LEGACY_PRO_KEY")),
 		UserAgent:            getEnv("USER_AGENT", "CorsLol-Proxy/2.1 (+https://cors.lol/terms)"),
 		MaxRedirects:         getEnvInt("MAX_REDIRECTS", 5),
