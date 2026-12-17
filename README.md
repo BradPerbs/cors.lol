@@ -10,7 +10,7 @@
 
 **CORS.lol** is a fast, open-source Go CORS proxy platform built for developers who need reliable cross-origin API requests in development and production — with personal SHA-256 API keys, per-key origin allowlists, DNS-level SSRF protection, and real-time usage analytics.
 
-> **Hosted & Free to Start:** Get 3 personal API keys free at [cors.lol/register](https://cors.lol/register) (30 req/min, 1,000 req/day, 10 MB max response) — or unlock **Pro from $3/month or $35 Lifetime** (600 req/min burst, unlimited daily requests, 100 MB max response, up to 25 keys).
+> **Hosted Pro Proxy:** Register at [cors.lol/register](https://cors.lol/register) and activate **Pro ($3/month or $35 one-time Lifetime)** — 600 req/min burst, unlimited daily requests, 100 MB max response, up to 25 keys, 100 encrypted secrets, and 24h Redis cache. Or self-host the MIT-licensed Go proxy free with Docker Compose.
 
 ---
 
@@ -19,9 +19,8 @@
 | Feature | **CORS.lol** | Corsfix | Corsproxy.io | CORS Anywhere |
 | --- | --- | --- | --- | --- |
 | **Open Source** | Yes (Go, MIT) | Yes | No (closed-source) | Yes (Node.js, MIT) |
-| **Free Tier** | 3 keys · 30 req/min · 1,000 req/day · 10 MB | 60 req/min · 100 MB/mo prod | Free tier with API key | Temporary manual unlock |
-| **Paid Pricing** | **$35 one-time Lifetime Pro** | Monthly subscription | Monthly subscription | Self-host only |
-| **Origin Allowlists** | Included on Free & Pro | Included | Paid tiers | Global env var only |
+| **Hosted Plans** | **$3/month Pro Monthly or $35 one-time Lifetime Pro** | Monthly subscription | Monthly subscription | Temporary manual unlock |
+| **Origin Allowlists** | Included on Pro | Included | Paid tiers | Global env var only |
 | **DNS-Level SSRF Defense** | Built-in pre-dial IP validation | Yes | Unknown | Basic |
 | **Real-Time Analytics Dashboard** | Included | Included | Paid tiers | None |
 | **Self-Hosting** | Yes (`docker compose up`) | Yes | No | Yes |
@@ -30,7 +29,7 @@
 
 ## Quickstart (Hosted Proxy)
 
-1. Create a free account at [https://cors.lol/register](https://cors.lol/register) to receive your personal API key (`clol_live_...`).
+1. Create an account and activate a Pro plan at [https://cors.lol/register](https://cors.lol/register) to issue your personal API key (`clol_live_...`).
 2. Prepend `https://api.cors.lol/?url=` to any URL-encoded target endpoint and pass your key via `X-API-Key` (recommended) or `?key=`.
 
 ### JavaScript Fetch

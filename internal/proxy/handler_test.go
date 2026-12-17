@@ -41,6 +41,7 @@ func newTestConfig() *config.Config {
 		MaxRedirects:      3,
 		UpstreamTimeout:   5 * time.Second,
 		InvalidKeyRPM:     30,
+		AllowFreePlan:     true,
 		FreeLimits: config.PlanLimits{
 			RPM:              2,
 			DailyLimit:       10,

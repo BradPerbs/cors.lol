@@ -38,6 +38,7 @@ type Config struct {
 	ExtraBlockedHosts     []string
 	ExtraBlockedPathParts []string
 	AbuseLogEnabled       bool
+	AllowFreePlan         bool
 	FreeLimits            PlanLimits
 	ProLimits             PlanLimits
 }
@@ -58,6 +59,7 @@ func Load() (*Config, error) {
 		BlocklistRefresh:     time.Duration(getEnvInt("BLOCKLIST_REFRESH_SECONDS", 60)) * time.Second,
 		InvalidKeyRPM:        getEnvInt("INVALID_KEY_RPM", 30),
 		AbuseLogEnabled:      getEnvBool("ABUSE_LOG_ENABLED", true),
+		AllowFreePlan:        getEnvBool("ALLOW_FREE_PLAN", false),
 		FreeLimits: PlanLimits{
 			RPM:               getEnvInt("FREE_RPM", 30),
 			DailyLimit:        getEnvInt("FREE_DAILY_LIMIT", 1000),

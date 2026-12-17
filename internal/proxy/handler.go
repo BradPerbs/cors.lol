@@ -241,7 +241,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rawKey, consumedAuth := auth.ExtractAPIKey(r)
 	if rawKey == "" {
 		h.recordAbuseOrInvalid(clientIP, origin, rawTarget, "missing_api_key")
-		writeJSONError(w, http.StatusUnauthorized, "api_key_required", "API key is required. Register at https://cors.lol/register to get a free API key.")
+		writeJSONError(w, http.StatusUnauthorized, "api_key_required", "API key is required. Register and activate a Pro plan at https://cors.lol/register to get an API key.")
 		return
 	}
 
@@ -251,7 +251,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, "auth_unavailable", "Authentication service temporarily unavailable")
 		return
 	}
-	if rec != nil && rec.KeyStatus == "active" && rec.UserStatus == "upgrade_required" && rec.Plan != "pro" {
+	if rec != nil && rec.KeyStatus == "active" && rec.UserStatus != "suspended" && rec.Plan != "pro" && rec.Role != "admin" && (!h.cfg.AllowFreePlan || rec.UserStatus == "upgrade_required") {
 		h.recordUsage(usage.Event{
 			Timestamp:   start,
 			UserID:      rec.UserID,
@@ -268,7 +268,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w,
 			http.StatusPaymentRequired,
 			"upgrade_required",
-			"Free plan access is disabled for this account. Upgrade to Pro at https://cors.lol/dashboard?tab=billing to continue.",
+			"The Free plan is currently unavailable. Upgrade to Pro at https://cors.lol/dashboard?tab=billing to continue.",
 		)
 		return
 	}

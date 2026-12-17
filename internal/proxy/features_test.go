@@ -401,4 +401,67 @@ func TestUpgradeRequiredStatus(t *testing.T) {
 	if unvRec.Code != http.StatusForbidden || !strings.Contains(unvRec.Body.String(), `"email_not_verified"`) {
 		t.Fatalf("expected 403 email_not_verified for unverified user, got %d %s", unvRec.Code, unvRec.Body.String())
 	}
+
+	// When AllowFreePlan is false (default), even active free accounts are blocked with 402
+	cfgNoFree := newTestConfig()
+	cfgNoFree.AllowFreePlan = false
+	resolverNoFree := &fakeResolver{
+		keys: map[string]*db.APIKeyRecord{
+			"clol_live_free_active": {
+				KeyID:         "k-free-active",
+				UserID:        "u-free-active",
+				Plan:          "free",
+				Role:          "user",
+				KeyEnv:        "live",
+				KeyStatus:     "active",
+				UserStatus:    "active",
+				EmailVerified: true,
+			},
+			"clol_live_admin_free": {
+				KeyID:         "k-admin",
+				UserID:        "u-admin",
+				Plan:          "free",
+				Role:          "admin",
+				KeyEnv:        "live",
+				KeyStatus:     "active",
+				UserStatus:    "active",
+				EmailVerified: true,
+			},
+			"clol_live_pro_active": {
+				KeyID:         "k-pro-active",
+				UserID:        "u-pro-active",
+				Plan:          "pro",
+				Role:          "user",
+				KeyEnv:        "live",
+				KeyStatus:     "active",
+				UserStatus:    "active",
+				EmailVerified: true,
+			},
+		},
+	}
+	hNoFree := NewHandler(cfgNoFree, resolverNoFree, ratelimit.NewMemoryLimiter(), security.NewBlocklist(nil, nil), nil, nil, nil, mockTransport)
+
+	freeBlockedReq := httptest.NewRequest(http.MethodGet, "https://api.cors.lol/?url=https://api.github.com/zen", nil)
+	freeBlockedReq.Header.Set("X-Cors-Api-Key", "clol_live_free_active")
+	freeBlockedRec := httptest.NewRecorder()
+	hNoFree.ServeHTTP(freeBlockedRec, freeBlockedReq)
+	if freeBlockedRec.Code != http.StatusPaymentRequired || !strings.Contains(freeBlockedRec.Body.String(), `"upgrade_required"`) {
+		t.Fatalf("expected 402 upgrade_required for active free user when AllowFreePlan=false, got %d %s", freeBlockedRec.Code, freeBlockedRec.Body.String())
+	}
+
+	adminReq := httptest.NewRequest(http.MethodGet, "https://api.cors.lol/?url=https://api.github.com/zen", nil)
+	adminReq.Header.Set("X-Cors-Api-Key", "clol_live_admin_free")
+	adminRec := httptest.NewRecorder()
+	hNoFree.ServeHTTP(adminRec, adminReq)
+	if adminRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for admin key when AllowFreePlan=false, got %d %s", adminRec.Code, adminRec.Body.String())
+	}
+
+	proOkReq := httptest.NewRequest(http.MethodGet, "https://api.cors.lol/?url=https://api.github.com/zen", nil)
+	proOkReq.Header.Set("X-Cors-Api-Key", "clol_live_pro_active")
+	proOkRec := httptest.NewRecorder()
+	hNoFree.ServeHTTP(proOkRec, proOkReq)
+	if proOkRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 for pro key when AllowFreePlan=false, got %d %s", proOkRec.Code, proOkRec.Body.String())
+	}
 }
